@@ -12,3 +12,5 @@ paper/*.log
 paper/*.out
 paper/*.bbl
 paper/*.blg
+paper/main.pdf
+paper/main_anon.pdf

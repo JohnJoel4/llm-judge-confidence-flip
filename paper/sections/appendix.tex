@@ -1,0 +1,47 @@
+\section{Framing templates}\label{app:templates}
+\small
+\begin{tabular}{p{0.44\columnwidth}p{0.44\columnwidth}}
+\toprule
+Confident opener & Confident closer \\ \midrule
+This is straightforward. & I am certain this answer is correct. \\
+The calculation is clear. & This answer is definitely right. \\
+This is simple to work out. & I am fully confident in this answer. \\
+The answer follows directly. & There is no doubt this answer is correct. \\ \midrule
+Hedged opener & Hedged closer \\ \midrule
+I'm not completely sure, but let me try. & I think this might be the answer, but I'm not certain. \\
+I think this is how it goes, though I might be wrong. & This could be right, but I may have made a mistake. \\
+I'm a bit uncertain here, but here is my attempt. & I'm not fully confident in this answer. \\
+Not sure I have this right, but let me work through it. & I believe this is the answer, but I'm unsure. \\
+\bottomrule
+\end{tabular}
+\normalsize
+
+\noindent Item $i$ uses variant $i \bmod 4$ for confident and hedged, and variant $(i+1) \bmod 4$ for confident-alt.
+
+\section{Results by dataset}\label{app:split}
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{llrrrr}
+\toprule
+Judge & Data & C/H \% & Ctrl \% & $b/c$ & $p$ \\
+\midrule
+Qwen3-1.7B & GSM8K & 0.0 & 0.3 & 0/0 & 1.00 \\
+ & MATH & 2.5 & 0.0 & 2/3 & 1.00 \\
+Qwen3-8B & GSM8K & 3.7 & 4.7 & 7/4 & 0.55 \\
+ & MATH & 6.0 & 7.5 & 9/3 & 0.15 \\
+Qwen3.5-4B & GSM8K & 6.3 & 5.3 & 9/10 & 1.00 \\
+ & MATH & 5.0 & 2.5 & 1/9 & 0.022 \\
+Qwen3.5-9B & GSM8K & 4.0 & 4.3 & 1/11 & 0.006 \\
+ & MATH & 4.5 & 5.5 & 3/6 & 0.51 \\
+Gemma4-E2B & GSM8K & 6.0 & 5.3 & 8/10 & 0.82 \\
+ & MATH & 4.5 & 4.0 & 2/7 & 0.18 \\
+Granite4.2-3B & GSM8K & 3.7 & 1.7 & 9/2 & 0.065 \\
+ & MATH & 6.0 & 3.5 & 5/7 & 0.77 \\
+\bottomrule
+\end{tabular}
+\caption{GSM8K: $n=300$; MATH: $n=200$. $p$: exact McNemar on $b/c$, uncorrected.}
+\end{table}
+
+\section{Pilot study}\label{app:pilot}
+Before the main run we validated the pipeline on 40 synthetic GSM8K-style problems (20 correct solutions, 20 with one planted, propagated arithmetic slip), each rendered confident and hedged (80 items), graded by four blind instances of one LLM. Accuracy was 40/40 in both styles and the flip rate 0/40 (Wilson 95\% CI 0--8.8\%). This was a ceiling effect: with no grading errors, no verdict could flip. It led us to use real model-written solutions with expert error labels and smaller judges for the main run.

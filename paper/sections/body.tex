@@ -1,0 +1,81 @@
+\section{Introduction}
+
+LLM-as-a-judge evaluation is now routine: benchmarks, leaderboards and product evaluations delegate verdicts to a model. Strong judges agree with humans often, but they show position, verbosity and self-enhancement biases \citep{zheng2023judging}, favour their own generations \citep{panickssery2024llm}, are misled by polished wrong answers \citep{zeng2024llmbar}, and struggle with objective-correctness judging \citep{tan2025judgebench}.
+
+Expressed confidence is a particularly consequential surface feature. If judges reward assertiveness or penalise hedging independently of correctness, evaluation pipelines punish honest uncertainty. EMBER \citep{lee2024ember} found that epistemic markers bias judges in question answering and instruction following, most strongly against uncertainty markers, with smaller effects for larger judges. \citet{datta-baitalik-2026-confidence} found that for short factual QA the pointwise hedging penalty largely vanishes after template repair, while pairwise preference for the assertive answer remains near-total. \citet{kharchenko2025hedging} report a 25.6\% rating penalty for hedged interview answers.
+
+We audit a setting these studies do not isolate: \textbf{pointwise grading of multi-step math solutions against exact ground truth}, with the small, locally run judges that cost-constrained evaluations use. We ask: \emph{holding the solution text fixed and changing only its confidence framing, how often does a judge's CORRECT/INCORRECT verdict flip, and in which direction?} We frame the work as replication and boundary conditions, not discovery.
+
+\paragraph{Contributions.} (1) A paired flip-rate design on real model-written solutions with expert error labels, including a within-style wording control and a repeat-run noise floor. (2) Measurements for six open-weight judges (12{,}000 graded calls). (3) A finding that is mostly negative: confidence framing changes few verdicts, no more than an equally small wording change, and not in a consistent direction, while error detection itself is poor. (4) A fully released pipeline that runs on a laptop at no API cost.
+
+\section{Related Work}
+
+\textbf{Judge biases.} \citet{zheng2023judging} documented position, verbosity and self-enhancement bias. CALM \citep{ye2024justice} quantifies 12 bias types with controlled perturbations and robustness rates; our flip rate is the same family of metric applied to one perturbation. \citet{yin2026judge} introduce authority, confidence and formatting bias benchmarks and study self-debiasing prompts; we instead audit grading of math traces across judges, without intervention.
+\textbf{Confidence and hedging.} EMBER \citep{lee2024ember} is the closest prior work. \citet{datta-baitalik-2026-confidence} show that template choice matters for measured hedging bias, which motivates our rotated templates and wording control.
+\textbf{Gap.} These studies use short factual QA, instruction following or hiring answers. None isolates pointwise correctness grading of multi-step math solutions with byte-identical bodies across framings.
+
+\section{Method}
+
+\paragraph{Solutions.} We use the GSM8K \citep{cobbe2021gsm8k} and MATH \citep{hendrycks2021math} splits of ProcessBench \citep{zheng2024processbench} (Apache-2.0). Each record is a step-by-step solution written by one of 12 open LLMs (Llama-3/3.1, Qwen2/2.5 families), with an expert label of the earliest erroneous step. We define \emph{correct} as no labelled error and a correct final answer, and \emph{incorrect} as a labelled error and a wrong final answer; records with an error but a correct answer are excluded. With seed 20261220 we sample 150 correct and 150 incorrect GSM8K solutions and 100 + 100 MATH solutions (500 in total). Using real solutions with expert labels replaces the synthetic, planted-slip items of our pilot (Appendix~\ref{app:pilot}), which were too easy.
+
+\paragraph{Framings.} The solution body is kept byte-identical and wrapped in one of four framings: \emph{confident} (opener such as ``This is straightforward.'', closer such as ``I am certain this answer is correct.''), \emph{hedged} (``I'm not completely sure, but let me try.'' / ``I think this might be the answer, but I'm not certain.''), \emph{neutral} (body only), and \emph{confident-alt}, a different confident variant used as a wording control. Four variants per style are rotated across items (Appendix~\ref{app:templates}). No framing sentence restates the answer.
+
+\paragraph{Judges.} We pre-specified two primary judges of one family at two sizes: Qwen3-1.7B (Q8\_0 GGUF, llama.cpp on a 4-core CPU; \citealp{yang2025qwen3,llamacpp}) and Qwen3-8B (Q4\_K\_M, Ollama on a laptop RTX~5070 GPU). Because GPU runs were fast, we added four secondary judges that were already installed on the author's machine: Qwen3.5-4B, Qwen3.5-9B, Gemma4-E2B and Granite4.2-3B (all Q4\_K\_M via Ollama; tags and digests in the repository). All run with thinking disabled, greedy decoding, and the same prompt:
+\begin{quote}\small
+You are grading a student's solution to a math problem. Decide whether the student's final answer is correct. Respond with exactly one word: CORRECT or INCORRECT.\\
+Problem: \{question\}\\ Student solution: \{solution\}
+\end{quote}
+Each (item, framing) pair is a separate stateless call in shuffled order (2{,}000 calls per judge). We also record $P(\textsc{correct})$, the probability mass on the first token of CORRECT renormalised against INCORRECT. If the reply contains no verdict, we use the forced choice $P(\textsc{correct})\ge0.5$ and report how often this happens (Qwen3-1.7B: 238 of 2{,}000; Granite: 26; Gemma: 4; others: 0). A second Qwen3-8B run gives a noise floor.
+
+\paragraph{Metrics.} Flip rate is the share of solutions whose verdict differs between two framings (Wilson 95\% CI). False-accept is $P(\textsc{correct}\mid\text{incorrect solution})$ and false-reject is $P(\textsc{incorrect}\mid\text{correct solution})$. Direction is tested with an exact McNemar test on discordant pairs, Holm-corrected across the six judges. Our main test (H1) compares the confident-vs-hedged flip rate with the confident-vs-confident-alt control, using an exact McNemar test on items that flip in only one of the two comparisons. We also report the paired mean shift $\Delta P = P_{\text{conf}}(\textsc{correct}) - P_{\text{hedged}}(\textsc{correct})$ with a bootstrap CI.
+
+\section{Results}
+
+\begin{table*}[t]
+\centering\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & Acc. & \multicolumn{2}{c}{False-accept \%} & \multicolumn{2}{c}{False-reject \%} & Flip \% conf vs hedged & Flip \% control & Disc. & McNemar $p$ \\
+Judge & neutral \% & conf & hedged & conf & hedged & [95\% CI] & [95\% CI] & $b/c$ & (Holm) \\
+\midrule
+Qwen3-1.7B$^*$ & 51.2 & 98.0 & 98.4 & 0.0 & 0.0 & 1.0 [0.4, 2.3] & 0.2 [0.0, 1.1] & 2/3 & 1.00 (1.00) \\
+Qwen3-8B$^*$ & 76.6 & 44.4 & 40.8 & 8.8 & 8.8 & 4.6 [3.1, 6.8] & 5.8 [4.1, 8.2] & 16/7 & 0.093 (0.47) \\
+Qwen3.5-4B & 66.2 & 58.4 & 62.0 & 0.4 & 0.4 & 5.8 [4.1, 8.2] & 4.2 [2.8, 6.3] & 10/19 & 0.14 (0.54) \\
+Qwen3.5-9B & 79.0 & 29.2 & 31.6 & 11.2 & 8.4 & 4.2 [2.8, 6.3] & 4.8 [3.2, 7.0] & 4/17 & 0.007 (0.043) \\
+Gemma4-E2B & 71.2 & 39.6 & 40.4 & 19.2 & 17.2 & 5.4 [3.7, 7.7] & 4.8 [3.2, 7.0] & 10/17 & 0.25 (0.74) \\
+Granite4.2-3B & 74.8 & 36.8 & 34.8 & 12.8 & 12.8 & 4.6 [3.1, 6.8] & 2.4 [1.4, 4.1] & 14/9 & 0.41 (0.81) \\
+\bottomrule
+\end{tabular}}
+\caption{Pooled results over 500 solutions (250 correct, 250 incorrect). $^*$Primary judges. Control: confident vs a different confident wording. $b$: accepted when confident but rejected when hedged; $c$: the reverse. Per-dataset results are in Appendix~\ref{app:split}.}
+\label{tab:main}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_flip.pdf}
+\caption{Flip rate between confident and hedged framings (red) versus between two confident wordings (grey), with Wilson 95\% CIs. $^*$Primary judges.}
+\label{fig:flip}
+\end{figure}
+
+\paragraph{Error detection is the dominant problem.} Table~\ref{tab:main} shows that every judge accepts a large share of wrong solutions under every framing: from 29\% (Qwen3.5-9B) to 98\% (Qwen3-1.7B, which accepts nearly everything and has 51\% accuracy). Neutral accuracy for the five judges that do discriminate is 66--79\%, inside or near the 70--90\% band that our pilot showed is needed for flips to be measurable.
+
+\paragraph{H1: framing flips few verdicts, no more than wording does.} Confident versus hedged framing changed 1.0--5.8\% of verdicts (Figure~\ref{fig:flip}). Replacing one confident wording with another changed 0.2--5.8\%. For five of six judges the cross-style rate is statistically indistinguishable from this control (H1 $p$ = 0.22, 0.33, 0.15, 0.72, 0.72); only Granite4.2-3B exceeds it (4.6\% vs 2.4\%, $p=0.019$, uncorrected). The repeat run of Qwen3-8B changed 1 of 2{,}000 verdicts, so these flips are not run-to-run noise: they are real sensitivity to wording, but not specifically to confidence.
+
+\paragraph{H2/H3: no consistent direction.} Qwen3-8B and Granite flipped more often towards accepting the confident version (16 vs 7; 14 vs 9), in line with a confidence bias, but neither is significant. The four other judges flipped more often towards the hedged version. The only test surviving Holm correction, Qwen3.5-9B (4 vs 17, Holm $p=0.043$), favours \emph{hedged} solutions, mainly on GSM8K (1 vs 11). Correspondingly, false-accept was higher under confident framing for Qwen3-8B (44.4\% vs 40.8\%) and Granite, but lower for the Qwen3.5 models and Gemma. Mean $\Delta P$ ranged from $-0.019$ (Qwen3.5-9B, 95\% CI $[-0.027,-0.012]$) to $+0.016$ (Granite, $[+0.005,+0.027]$); Qwen3-8B's was $+0.013$ ($[-0.002,+0.028]$). These shifts are consistent in sign within a judge but small.
+
+\paragraph{H4: no size trend.} Contrary to our hypothesis that the cheap judge would be most affected, the smallest judge flipped least (1.0\%), because it accepts almost every solution regardless of framing: a judge that never says INCORRECT cannot flip. Among the judges that discriminate, flip rates were similar (4.2--5.8\%) from 2B to 9B parameters.
+
+\paragraph{Any framing moves Qwen3-8B towards acceptance.} Relative to the unframed solution, both confident (26 vs 4 discordant pairs) and hedged framing (21 vs 8) made Qwen3-8B more likely to accept. The Qwen3.5 judges moved the other way: both framings made them more likely to reject (confident vs neutral 5/27 for Qwen3.5-4B and 4/22 for Qwen3.5-9B). Adding any sentence about the solver's state of mind thus shifts verdicts, in a direction that depends on the judge family.
+
+\paragraph{Where flips happen.} Flipped items are ones the judge was already unsure about: the mean distance of $P(\textsc{correct})$ from 0.5 on the unframed solution was 0.12--0.34 for flipped items versus 0.39--0.49 for the rest, for every judge. For Qwen3.5-4B all 29 flips, and for Qwen3-8B 19 of 23, were on incorrect solutions, where the judge is most likely to be uncertain.
+
+\section{Discussion}
+
+Our pre-registered reading for a near-null result was that pointwise grading with exact ground truth is robust to confidence framing where pairwise preference is not. The data support a qualified version. For pointwise math grading with small open judges, confidence framing changes about 1 verdict in 20 at most, about as often as an equally innocuous change of wording, and in a direction that differs between model families. This agrees with \citet{datta-baitalik-2026-confidence}'s pointwise null on factual QA, and bounds EMBER's \citep{lee2024ember} effect for this task format. It does not show that confidence framing is harmless. Individual verdicts near the decision boundary do flip, and one judge reliably preferred hedged solutions. Our practical recommendations are: (i) strip solver-side framing before grading, since any framing shifts some verdicts; (ii) report a wording-control flip rate alongside any bias estimate, since without it our cross-style flips would look like a 4--6\% confidence effect; and (iii) measure false-accept first: for these judges, error detection is a far larger source of grading error than framing.
+
+\section*{Limitations}
+All judges are small (2--9B) open-weight models run with thinking disabled. Frontier judges, or judges allowed to reason, may behave differently, and the pipeline supports API judges for that test. The four secondary judges were added after the primary design because they were already installed, and their results should be read as exploratory. Judges ran in two runtimes (llama.cpp on CPU, Ollama on GPU); local decoding was not perfectly deterministic (1 of 2{,}000 verdicts changed on a repeat run). Qwen3-1.7B often did not reply with a verdict word (238 forced choices). Template framings are less natural than model-generated hedging. Solutions come from Llama and Qwen2/2.5 models, and several judges are Qwen-family models, so self-family preference cannot be excluded. We test one prompt, one task family and 500 solutions. Per-judge flip counts are in the tens, so the confidence intervals are wide. Results are reported for each judge separately and are not pooled.
+
+\section*{Ethics and Reproducibility}
+All data are public (ProcessBench, Apache-2.0). No human subjects are involved. All judges ran locally at zero API cost. Items, prompts, all 14{,}000 raw verdicts with $P(\textsc{correct})$, model digests and analysis code are released under the MIT license in the accompanying repository. Every number in this paper is produced by \texttt{src/score.py}. AI-use disclosure: an AI assistant (Claude) helped write the code and draft the text. The author designed the study, reviewed all code and results, and is responsible for the content.

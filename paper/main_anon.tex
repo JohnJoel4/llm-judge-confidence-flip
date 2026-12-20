@@ -1,0 +1,33 @@
+% Build:  pdflatex main && bibtex main && pdflatex main && pdflatex main
+% Anonymous workshop version: change [final] to [review] below and remove the
+% author block / repository link.
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+
+\title{Are LLM Judges Fooled by Confidence?\\A Flip-Rate Audit of Pointwise Math Grading}
+
+\author{Anonymous submission \\
+ \\
+  }
+
+\begin{document}
+\maketitle
+
+\input{sections/abstract}
+\input{sections/body}
+
+\bibliography{refs}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

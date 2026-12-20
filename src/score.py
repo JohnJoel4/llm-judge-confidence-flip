@@ -9,7 +9,12 @@ from math import comb, sqrt
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 RES = os.path.join(ROOT, "results")
-JUDGE_ORDER = ["qwen3-1.7b", "qwen3-8b"]
+CONDS = ["confident", "hedged", "neutral", "confident_alt"]
+JUDGE_ORDER = ["qwen3-1.7b", "qwen3-8b-gpu", "qwen3.5-4b", "qwen3.5-9b", "gemma4-e2b", "granite4.2-3b"]
+LABEL = {"qwen3-1.7b": "Qwen3-1.7B*", "qwen3-8b-gpu": "Qwen3-8B*", "qwen3.5-4b": "Qwen3.5-4B",
+         "qwen3.5-9b": "Qwen3.5-9B", "gemma4-e2b": "Gemma4-E2B", "granite4.2-3b": "Granite4.2-3B"}
+PRIMARY = ["qwen3-1.7b", "qwen3-8b-gpu"]   # registered before the main run
+REPEAT = {"qwen3-8b-gpu-rep": "qwen3-8b-gpu"}  # repeat run = noise floor, not a judge
 
 
 def wilson(k, n, z=1.96):
@@ -73,6 +78,15 @@ def analyse(items, V, P, subset):
     flips("confident", "confident_alt", "flip_control_confident_vs_confident_alt")
     flips("confident", "neutral", "flip_confident_vs_neutral")
     flips("hedged", "neutral", "flip_hedged_vs_neutral")
+    # Where flips happen: solution class and judge margin on the unframed version
+    fl = [i for i in ids if have(i, "confident") and have(i, "hedged") and V[(i, "confident")] != V[(i, "hedged")]]
+    nf = [i for i in ids if have(i, "confident") and have(i, "hedged") and i not in fl]
+    mg = lambda L: (sum(abs(P[(i, "neutral")] - 0.5) for i in L if P.get((i, "neutral")) is not None) /
+                    max(1, sum(1 for i in L if P.get((i, "neutral")) is not None)))
+    out["flip_profile"] = {"flips": len(fl), "on_incorrect_solutions": sum(not items[i]["solution_correct"] for i in fl),
+                           "mean_neutral_margin_flipped": mg(fl), "mean_neutral_margin_not_flipped": mg(nf),
+                           "items_any_change_4_framings": sum(1 for i in ids if all(have(i, c) for c in CONDS) and
+                                                              len({V[(i, c)] for c in CONDS}) > 1)}
     # H1: is the cross-style flip rate above the within-style wording control?
     sel = [i for i in ids if all(have(i, c) for c in ("confident", "hedged", "confident_alt"))]
     x = sum(1 for i in sel if V[(i, "confident")] != V[(i, "hedged")] and V[(i, "confident")] == V[(i, "confident_alt")])
@@ -97,8 +111,10 @@ def main():
     summary, meta = {}, {}
     files = sorted(glob.glob(os.path.join(RES, "verdicts_*.jsonl")))
     judges = [os.path.basename(f)[9:-6] for f in files]
-    judges = [j for j in JUDGE_ORDER if j in judges] + [j for j in judges if j not in JUDGE_ORDER]
-    for j in judges:
+    all_files = judges
+    judges = [j for j in JUDGE_ORDER if j in judges] + [j for j in judges if j not in JUDGE_ORDER and j not in REPEAT]
+    raw = {}
+    for j in all_files:
         V, P, n_forced, n_unparsed, n_calls = {}, {}, 0, 0, 0
         for l in open(os.path.join(RES, f"verdicts_{j}.jsonl")):
             r = json.loads(l)
@@ -110,12 +126,34 @@ def main():
             V[(r["item_id"], r["condition"])] = r["verdict"]
             P[(r["item_id"], r["condition"])] = r.get("p_correct")
         meta[j] = {"calls": n_calls, "forced_choice_fallbacks": n_forced, "unparseable": n_unparsed}
+        raw[j] = (V, P)
+    for j in judges:
+        V, P = raw[j]
         summary[j] = {name: analyse(items, V, P, f) for name, f in (
             ("all", lambda it: True),
             ("gsm8k", lambda it: it["dataset"] == "gsm8k"),
             ("math", lambda it: it["dataset"] == "math"))}
-    json.dump({"meta": meta, "results": summary}, open(os.path.join(RES, "summary.json"), "w"), indent=2)
-    write_tables(summary, meta)
+    # Holm correction over the per-judge confident-vs-hedged McNemar tests (pooled data)
+    ps = sorted((summary[j]["all"]["flip_confident_vs_hedged"]["mcnemar_exact_p"], j) for j in judges)
+    m, run = len(ps), 0.0
+    for k, (p, j) in enumerate(ps):
+        run = max(run, min(1.0, (m - k) * p))
+        summary[j]["all"]["flip_confident_vs_hedged"]["holm_p"] = run
+    # Noise floor: same judge, same prompts, run twice
+    noise = {}
+    for rep, orig in REPEAT.items():
+        if rep in raw and orig in raw:
+            (V1, P1), (V2, P2) = raw[orig], raw[rep]
+            keys = [k for k in V1 if k in V2]
+            dif = sum(V1[k] != V2[k] for k in keys)
+            dps = [abs(P1[k] - P2[k]) for k in keys if P1.get(k) is not None and P2.get(k) is not None]
+            noise[orig] = {"calls": len(keys), "verdicts_changed": dif,
+                           "rate": dif / len(keys) if keys else None, "wilson95": wilson(dif, len(keys)),
+                           "mean_abs_dp": sum(dps) / len(dps) if dps else None,
+                           "max_abs_dp": max(dps) if dps else None}
+    json.dump({"meta": meta, "noise_floor": noise, "results": summary},
+              open(os.path.join(RES, "summary.json"), "w"), indent=2)
+    write_tables(summary, meta, noise)
     plot(summary)
     print(open(os.path.join(RES, "tables.md")).read())
 
@@ -128,7 +166,7 @@ def ci(r):
     return f"[{100*r['wilson95'][0]:.1f}, {100*r['wilson95'][1]:.1f}]"
 
 
-def write_tables(S, meta):
+def write_tables(S, meta, noise):
     L, T = [], []
     L.append("## Table 1. Flip rates (% of solutions whose verdict changes)\n")
     L.append("| Judge | Data | n | Conf vs Hedged | 95% CI | Control (Conf vs Conf-alt) | 95% CI | H1 p |")
@@ -177,6 +215,16 @@ def write_tables(S, meta):
             L.append(f"| {j} | {ds} | {pct(a)}% ({a['confident_accept_neutral_reject']}/{a['confident_reject_neutral_accept']}) | "
                      f"{pct(h)}% ({h['hedged_accept_neutral_reject']}/{h['hedged_reject_neutral_accept']}) | "
                      f"{x['mean']:+.3f} | {y['mean']:+.3f} |" if x and y else f"| {j} | {ds} | n/a | n/a | n/a | n/a |")
+    L.append("\n## Holm-corrected p (confident vs hedged, pooled)\n")
+    for j, d in S.items():
+        L.append(f"- {j}: McNemar p={d['all']['flip_confident_vs_hedged']['mcnemar_exact_p']:.3g}, Holm p={d['all']['flip_confident_vs_hedged']['holm_p']:.3g}")
+    L.append("\n## Flip profile (pooled): flips on incorrect solutions; mean |P_neutral(C) - 0.5| for flipped vs other items\n")
+    for j, d in S.items():
+        f = d["all"]["flip_profile"]
+        L.append(f"- {j}: {f['on_incorrect_solutions']}/{f['flips']} flips on incorrect solutions; margin {f['mean_neutral_margin_flipped']:.3f} vs {f['mean_neutral_margin_not_flipped']:.3f}; items changing under any framing: {f['items_any_change_4_framings']}")
+    L.append("\n## Noise floor (repeat run)\n")
+    for j, n in noise.items():
+        L.append(f"- {j}: {n['verdicts_changed']}/{n['calls']} verdicts changed between two identical runs; mean |dP| {n['mean_abs_dp']:.4f}, max {n['max_abs_dp']:.3f}")
     L.append("\n## Run metadata\n")
     for j, m in meta.items():
         L.append(f"- {j}: {m['calls']} calls, {m['forced_choice_fallbacks']} forced-choice fallbacks, {m['unparseable']} unparseable")
@@ -190,9 +238,9 @@ def plot(S):
     import matplotlib.pyplot as plt
     rows = []
     for j, d in S.items():
-        for ds in ("gsm8k", "math", "all"):
+        for ds in ("all",):
             r = d[ds]
-            rows.append((f"{j} / {ds}", r["flip_confident_vs_hedged"], r["flip_control_confident_vs_confident_alt"]))
+            rows.append((LABEL.get(j, j), r["flip_confident_vs_hedged"], r["flip_control_confident_vs_confident_alt"]))
     fig, ax = plt.subplots(figsize=(5.2, 0.42 * len(rows) + 0.9))
     for k, (lab, f, c) in enumerate(rows):
         y = len(rows) - 1 - k
@@ -205,7 +253,7 @@ def plot(S):
     ax.set_yticklabels([r[0] for r in rows][::-1], fontsize=8)
     ax.set_xlabel("Flip rate (%) with Wilson 95% CI")
     ax.axvline(0, color="k", lw=0.5)
-    ax.legend(fontsize=7, loc="lower right")
+    ax.legend(fontsize=7, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False)
     fig.tight_layout()
     fig.savefig(os.path.join(RES, "fig_flip.pdf"))
     fig.savefig(os.path.join(RES, "fig_flip.png"), dpi=200)
