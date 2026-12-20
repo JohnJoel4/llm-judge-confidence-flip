@@ -1,0 +1,14 @@
+# never commit secrets
+.env
+*.key
+secrets*
+# model weights are downloaded, not committed
+models/
+*.gguf
+__pycache__/
+*.pyc
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg

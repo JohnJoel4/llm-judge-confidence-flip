@@ -1,0 +1,11 @@
+{
+  "title": "Are LLM Judges Fooled by Confidence? A Flip-Rate Audit of Pointwise Math Grading",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "Preprint, code and data for a flip-rate audit of LLM judges: the same step-by-step math solution (ProcessBench GSM8K and MATH splits) is framed confidently or with hedging, and two open-weight judges (Qwen3-1.7B, Qwen3-8B) grade it CORRECT/INCORRECT pointwise. Reports flip rate, false-accept and false-reject rates, a within-style wording control and the shift in P(CORRECT). Not peer reviewed.",
+  "creators": [{"name": "Mota, John Joel", "affiliation": "Independent Researcher"}],
+  "keywords": ["LLM-as-a-judge", "evaluation bias", "confidence", "hedging", "GSM8K", "MATH", "ProcessBench"],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "language": "eng"
+}

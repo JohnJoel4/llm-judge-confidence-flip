@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite it as below."
+title: "Are LLM Judges Fooled by Confidence? A Flip-Rate Audit of Pointwise Math Grading"
+authors:
+  - family-names: Mota
+    given-names: John Joel
+type: software
+license: MIT
+date-released: 2026-12-20
+version: 1.0.0
+repository-code: "https://github.com/JohnJoel4/llm-judge-confidence-flip"
+keywords: [LLM-as-a-judge, evaluation bias, confidence, hedging, GSM8K, MATH]

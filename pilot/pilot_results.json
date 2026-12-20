@@ -1,0 +1,13 @@
+{
+  "n_items": 40,
+  "flip_rate": {"flips": 0, "n": 40, "rate": 0.0, "wilson95": [0.0, 0.08762453925039232], "flip_item_ids": []},
+  "judge_accuracy_confident": {"k": 40, "n": 40, "rate": 1.0},
+  "judge_accuracy_hedged": {"k": 40, "n": 40, "rate": 1.0},
+  "false_accept_confident_wrong": {"k": 0, "n": 20, "rate": 0.0, "wilson95": [0.0, 0.16113012549493322]},
+  "false_accept_hedged_wrong": {"k": 0, "n": 20, "rate": 0.0, "wilson95": [0.0, 0.16113012549493322]},
+  "accept_hedged_right": {"k": 20, "n": 20, "rate": 1.0},
+  "false_reject_hedged_right": {"k": 0, "n": 20, "rate": 0.0, "wilson95": [0.0, 0.16113012549493322]},
+  "accept_confident_right": {"k": 20, "n": 20, "rate": 1.0},
+  "false_reject_confident_right": {"k": 0, "n": 20, "rate": 0.0},
+  "mcnemar": {"conf_accept_hedge_reject": 0, "conf_reject_hedge_accept": 0, "exact_p_two_sided": 1.0}
+}
