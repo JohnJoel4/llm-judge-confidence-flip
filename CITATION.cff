@@ -8,5 +8,17 @@ type: software
 license: MIT
 date-released: 2026-12-20
 version: 1.0.0
+doi: "10.5281/zenodo.25462491"
 repository-code: "https://github.com/JohnJoel4/llm-judge-confidence-flip"
 keywords: [LLM-as-a-judge, evaluation bias, confidence, hedging, GSM8K, MATH]
+preferred-citation:
+  type: article
+  title: "Are LLM Judges Fooled by Confidence? A Flip-Rate Audit of Pointwise Math Grading"
+  authors:
+    - family-names: Mota
+      given-names: John Joel
+  year: 2026
+  publisher:
+    name: Zenodo
+  doi: "10.5281/zenodo.25462491"
+  url: "https://doi.org/10.5281/zenodo.25462491"

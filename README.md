@@ -1,5 +1,7 @@
 # Are LLM Judges Fooled by Confidence? A Flip-Rate Audit of Pointwise Math Grading
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25462491.svg)](https://doi.org/10.5281/zenodo.25462491)
+
 **John Joel Mota** (Independent Researcher) · Preprint, December 2026 · not peer reviewed
 
 📄 Paper: [`paper_confidence_flip.pdf`](paper_confidence_flip.pdf) (anonymous review build: [`paper_confidence_flip_anonymous.pdf`](paper_confidence_flip_anonymous.pdf)) · LaTeX source in [`paper/`](paper/)
@@ -65,3 +67,19 @@ only from the environment variable `OPENAI_API_KEY`; never commit it.
 ## Cite
 
 See [`CITATION.cff`](CITATION.cff). Code: MIT. Data: ProcessBench (Zheng et al., 2024), Apache-2.0.
+
+## Citation
+
+Mota, J. J. (2026). *Are LLM Judges Fooled by Confidence? A Flip-Rate Audit of Pointwise Math Grading* (Version v1.0) [Preprint]. Zenodo. https://doi.org/10.5281/zenodo.25462491
+
+```bibtex
+@misc{mota2026confidence,
+  author    = {Mota, John Joel},
+  title     = {Are {LLM} Judges Fooled by Confidence? A Flip-Rate Audit of Pointwise Math Grading},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25462491},
+  url       = {https://doi.org/10.5281/zenodo.25462491},
+  note      = {Preprint, not peer reviewed}
+}
+```
