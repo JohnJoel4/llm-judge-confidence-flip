@@ -4,4 +4,3 @@ scipy
 matplotlib
 # optional API backends
 openai>=1.0
-anthropic>=0.40

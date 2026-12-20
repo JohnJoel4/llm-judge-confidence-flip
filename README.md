@@ -37,7 +37,7 @@ Full tables: [`results/tables.md`](results/tables.md), machine-readable: [`resul
 data/raw/            ProcessBench GSM8K + MATH splits (Apache-2.0, unchanged)
 data/items.jsonl     500 solutions × 4 framings (src/build_items.py, seed 20261220)
 src/build_items.py   sampling and framing
-src/judge.py         judging; backends: llamacpp, ollama, openai-compatible, anthropic
+src/judge.py         judging; backends: llamacpp, ollama, openai-compatible
 src/score.py         every number, table and figure in the paper
 results/             raw verdicts for every call (with P(CORRECT)), tables, figure, model digests
 pilot/               the earlier 40-item feasibility pilot
@@ -59,8 +59,8 @@ python src/score.py
 ```
 
 Model tags, digests and run notes: [`results/gpu_models.md`](results/gpu_models.md).
-To add a paid API judge later: `--backend anthropic` or `--backend openai --base-url ...`. Keys are read
-only from environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`); never commit them.
+To add a hosted API judge later: `--backend openai --base-url ...` (any OpenAI-compatible endpoint). The key is read
+only from the environment variable `OPENAI_API_KEY`; never commit it.
 
 ## Cite
 

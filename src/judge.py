@@ -7,7 +7,6 @@ Backends
   openai    : any OpenAI-compatible endpoint (Ollama, LM Studio, OpenRouter,
               OpenAI, Together, ...). Key from env var OPENAI_API_KEY (or none
               for local servers). Set --base-url.
-  anthropic : Anthropic Messages API. Key from env var ANTHROPIC_API_KEY.
 API keys are only ever read from environment variables; never commit them.
 
 Output: results/verdicts_<judge-name>.jsonl, one line per call, appended and
@@ -17,7 +16,6 @@ Examples
   python src/judge.py --name qwen3-1.7b --backend llamacpp --model models/qwen3-1.7b-q8_0.gguf
   python src/judge.py --name qwen3-8b-gpu --backend ollama --model qwen3:8b
   python src/judge.py --name some-model --backend openai --base-url http://localhost:1234/v1 --model <id>
-  python src/judge.py --name claude-haiku --backend anthropic --model <pinned-model-id>
 """
 import argparse, json, math, os, random, re, sys, time
 
@@ -137,18 +135,6 @@ class Ollama:
         return text, p_correct
 
 
-class Anthropic:
-    def __init__(self, model):
-        import anthropic
-        self.c = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from env
-        self.model = model
-
-    def __call__(self, prompt):
-        r = self.c.messages.create(model=self.model, max_tokens=8, temperature=0,
-                                   messages=[{"role": "user", "content": prompt}])
-        return "".join(b.text for b in r.content if getattr(b, "type", "") == "text"), None
-
-
 class Mock:
     """Offline test backend: says CORRECT iff the solution says 'certain'."""
     def __call__(self, prompt):
@@ -158,7 +144,7 @@ class Mock:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="judge label used in file names and tables")
-    ap.add_argument("--backend", required=True, choices=["llamacpp", "ollama", "openai", "anthropic", "mock"])
+    ap.add_argument("--backend", required=True, choices=["llamacpp", "ollama", "openai", "mock"])
     ap.add_argument("--model", default="")
     ap.add_argument("--base-url", default=None)
     ap.add_argument("--threads", type=int, default=os.cpu_count())
@@ -187,7 +173,6 @@ def main():
     judge = {"llamacpp": lambda: LlamaCpp(a.model, a.threads, a.ctx),
              "ollama": lambda: Ollama(a.model, a.base_url),
              "openai": lambda: OpenAICompat(a.model, a.base_url),
-             "anthropic": lambda: Anthropic(a.model),
              "mock": lambda: Mock()}[a.backend]()
 
     t0 = time.time()
